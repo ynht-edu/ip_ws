@@ -1,0 +1,8 @@
+<launch>
+  <arg name="param_dir" default="$(find-pkg-share ip_hardware)/config"/>
+  <arg name="hardware_file" default="hardware.yaml"/>
+
+  <node pkg="ip_hardware" exec="hardware_node" name="ip_hardware" output="screen">
+    <param from="$(var param_dir)/$(var hardware_file)"/>
+  </node>
+</launch>

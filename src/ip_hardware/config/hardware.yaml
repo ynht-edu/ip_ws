@@ -1,0 +1,16 @@
+/**:
+  ros__parameters:
+    serial:
+      device: /dev/ttyUSB0
+      baud_rate: 115200                 # must match Serial.begin in the firmware
+      ready_timeout: 5.0                # s, wait for #READY after reset
+      sample_timeout: 0.5               # s
+
+    motor:
+      max_pwm: 255
+      brake_on_zero: true               # duty 0 brakes, no command at all lets the cart roll
+
+    topics:
+      cart_encoder: /ip/sensors/cart_encoder
+      pendulum_encoder: /ip/sensors/pendulum_encoder
+      duty: /ip/cmd

@@ -1,0 +1,25 @@
+<launch>
+  <arg name="sim_param_dir" default="$(find-pkg-share ip_sim)/config"/>
+  <arg name="plant_file" default="plant.yaml"/>
+  <arg name="bridge_file" default="bridge.yaml"/>
+  <arg name="controller_param_dir" default="$(find-pkg-share ip_controller)/config"/>
+  <arg name="controller_file" default="controller.yaml"/>
+  <arg name="gz_args" default="-r -v 2"/>
+
+  <group>
+    <include file="$(find-pkg-share ip_sim)/launch/ip_sim.launch.xml">
+      <arg name="param_dir" value="$(var sim_param_dir)"/>
+      <arg name="plant_file" value="$(var plant_file)"/>
+      <arg name="bridge_file" value="$(var bridge_file)"/>
+      <arg name="gz_args" value="$(var gz_args)"/>
+    </include>
+  </group>
+
+  <group>
+    <include file="$(find-pkg-share ip_controller)/launch/controller.launch.xml">
+      <arg name="param_dir" value="$(var controller_param_dir)"/>
+      <arg name="controller_file" value="$(var controller_file)"/>
+      <arg name="use_sim_time" value="true"/>
+    </include>
+  </group>
+</launch>

@@ -1,0 +1,21 @@
+<launch>
+  <arg name="hardware_param_dir" default="$(find-pkg-share ip_hardware)/config"/>
+  <arg name="hardware_file" default="hardware.yaml"/>
+  <arg name="controller_param_dir" default="$(find-pkg-share ip_controller)/config"/>
+  <arg name="controller_file" default="controller.yaml"/>
+
+  <group>
+    <include file="$(find-pkg-share ip_hardware)/launch/hardware.launch.xml">
+      <arg name="param_dir" value="$(var hardware_param_dir)"/>
+      <arg name="hardware_file" value="$(var hardware_file)"/>
+    </include>
+  </group>
+
+  <group>
+    <include file="$(find-pkg-share ip_controller)/launch/controller.launch.xml">
+      <arg name="param_dir" value="$(var controller_param_dir)"/>
+      <arg name="controller_file" value="$(var controller_file)"/>
+      <arg name="use_sim_time" value="false"/>
+    </include>
+  </group>
+</launch>

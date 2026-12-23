@@ -1,0 +1,248 @@
+<?xml version="1.0"?>
+<robot name="ip" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:arg name="plant_config" default=""/>
+
+  <xacro:property name="plant" value="${xacro.load_yaml('$(arg plant_config)')['/**']['ros__parameters']['plant']}"/>
+  <xacro:property name="rail" value="${plant.rail}"/>
+  <xacro:property name="cart" value="${plant.cart}"/>
+  <xacro:property name="pendulum" value="${plant.pendulum}"/>
+  <xacro:property name="actuator" value="${plant.actuator}"/>
+  <xacro:property name="motor" value="${actuator.motor}"/>
+  <xacro:property name="driver" value="${actuator.driver}"/>
+  <xacro:property name="sensors" value="${plant.sensors}"/>
+  <xacro:property name="initial" value="${plant.initial}"/>
+
+  <xacro:property name="gravity" value="9.81"/>
+  <xacro:property name="large_limit" value="1000.0"/>
+
+  <!-- cart travel and friction -->
+  <xacro:property name="cart_travel" value="${(rail.length - cart.length) / 2.0}"/>
+  <xacro:property name="is_identified" value="${actuator.input_mode == 'identified'}"/>
+  <xacro:property name="normal_force" value="${(cart.mass + pendulum.mass + pendulum.tip_mass) * gravity}"/>
+  <xacro:property name="static_friction_force" value="${actuator.identified.static_friction if is_identified else cart.static_friction_coeff * normal_force}"/>
+  <xacro:property name="kinetic_friction_force" value="${actuator.identified.kinetic_friction if is_identified else cart.kinetic_friction_coeff * normal_force}"/>
+
+  <!-- DC motor seen from the cart: back EMF acts as damping, rotor inertia as extra mass -->
+  <xacro:property name="uses_motor_model" value="${actuator.input_mode == 'duty'}"/>
+  <xacro:property name="gear_over_radius" value="${motor.gear_ratio / actuator.pulley_radius}"/>
+  <xacro:property name="back_emf_damping" value="${motor.torque_constant * motor.back_emf_constant * gear_over_radius**2 / motor.resistance if uses_motor_model else 0.0}"/>
+  <xacro:property name="reflected_rotor_mass" value="${motor.rotor_inertia * gear_over_radius**2 if uses_motor_model else 0.0}"/>
+  <xacro:property name="cart_joint_damping" value="${actuator.identified.damping if is_identified else cart.viscous_friction + back_emf_damping}"/>
+  <xacro:property name="cart_link_mass" value="${cart.mass + reflected_rotor_mass}"/>
+
+  <!-- pendulum: thin rod + optional tip mass, link frame at the pivot -->
+  <xacro:property name="pendulum_total_mass" value="${pendulum.mass + pendulum.tip_mass}"/>
+  <xacro:property name="pendulum_com" value="${(pendulum.mass * pendulum.length / 2.0 + pendulum.tip_mass * pendulum.length) / pendulum_total_mass}"/>
+  <xacro:property name="pendulum_inertia" value="${pendulum.mass * (pendulum.length**2 / 12.0 + (pendulum.length / 2.0 - pendulum_com)**2) + pendulum.tip_mass * (pendulum.length - pendulum_com)**2}"/>
+  <xacro:property name="pendulum_axial_inertia" value="${pendulum.mass * pendulum.radius**2 / 2.0}"/>
+  <xacro:property name="pivot_y" value="${-(cart.width / 2.0 + pendulum.pivot_offset)}"/>
+
+  <!-- stand geometry, visual only -->
+  <xacro:property name="beam_width" value="0.08"/>
+  <xacro:property name="beam_height" value="0.05"/>
+  <xacro:property name="beam_overhang" value="0.05"/>
+  <xacro:property name="post_radius" value="0.02"/>
+  <xacro:property name="post_spacing" value="0.16"/>
+  <xacro:property name="plate_thickness" value="0.01"/>
+  <xacro:property name="limit_left_position" value="${-cart_travel + sensors.limit_switch.margin}"/>
+  <xacro:property name="limit_right_position" value="${cart_travel - sensors.limit_switch.margin}"/>
+
+  <material name="stand_white"><color rgba="0.90 0.90 0.86 1.0"/></material>
+  <material name="aluminium"><color rgba="0.75 0.75 0.78 1.0"/></material>
+  <material name="black"><color rgba="0.08 0.08 0.08 1.0"/></material>
+  <material name="switch_blue"><color rgba="0.10 0.30 0.85 1.0"/></material>
+  <material name="rod_copper"><color rgba="0.70 0.45 0.30 1.0"/></material>
+
+  <xacro:macro name="box_inertial" params="mass x y z">
+    <inertial>
+      <mass value="${mass}"/>
+      <inertia ixx="${mass * (y**2 + z**2) / 12.0}" ixy="0" ixz="0"
+               iyy="${mass * (x**2 + z**2) / 12.0}" iyz="0"
+               izz="${mass * (x**2 + y**2) / 12.0}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="stand_post" params="x">
+    <visual>
+      <origin xyz="${x} ${beam_width / 2.0} ${(rail.height - beam_height) / 2.0}"/>
+      <geometry><cylinder radius="${post_radius}" length="${rail.height - beam_height}"/></geometry>
+      <material name="stand_white"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="end_pulley" params="x">
+    <visual>
+      <origin xyz="${x} 0 ${rail.height + 0.01}"/>
+      <geometry><cylinder radius="${actuator.pulley_radius}" length="0.02"/></geometry>
+      <material name="aluminium"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="limit_switch_visual" params="x">
+    <visual>
+      <origin xyz="${x} ${beam_width / 4.0} ${rail.height + 0.008}"/>
+      <geometry><box size="0.02 0.012 0.016"/></geometry>
+      <material name="switch_blue"/>
+    </visual>
+  </xacro:macro>
+
+  <link name="world"/>
+
+  <joint name="world_to_base" type="fixed">
+    <parent link="world"/>
+    <child link="base_link"/>
+  </joint>
+
+  <link name="base_link">
+    <xacro:box_inertial mass="5.0" x="0.3" y="0.3" z="0.01"/>
+    <visual>
+      <origin xyz="0 ${beam_width / 2.0} ${plate_thickness / 2.0}"/>
+      <geometry><box size="0.30 0.25 ${plate_thickness}"/></geometry>
+      <material name="stand_white"/>
+    </visual>
+    <xacro:stand_post x="${-post_spacing / 2.0}"/>
+    <xacro:stand_post x="${post_spacing / 2.0}"/>
+    <visual>
+      <origin xyz="0 0 ${rail.height - beam_height / 2.0}"/>
+      <geometry><box size="${rail.length + 2.0 * beam_overhang} ${beam_width} ${beam_height}"/></geometry>
+      <material name="stand_white"/>
+    </visual>
+    <xacro:end_pulley x="${-(rail.length / 2.0 + beam_overhang / 2.0)}"/>
+    <xacro:end_pulley x="${rail.length / 2.0 + beam_overhang / 2.0}"/>
+    <xacro:limit_switch_visual x="${limit_left_position - cart.length / 2.0 - 0.01}"/>
+    <xacro:limit_switch_visual x="${limit_right_position + cart.length / 2.0 + 0.01}"/>
+  </link>
+
+  <joint name="cart_joint" type="prismatic">
+    <parent link="base_link"/>
+    <child link="cart_link"/>
+    <origin xyz="0 0 ${rail.height + cart.height / 2.0}"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="${-cart_travel}" upper="${cart_travel}" effort="${large_limit}" velocity="${large_limit}"/>
+    <dynamics damping="${cart_joint_damping}" friction="${kinetic_friction_force}"/>
+  </joint>
+
+  <link name="cart_link">
+    <xacro:box_inertial mass="${cart_link_mass}" x="${cart.length}" y="${cart.width}" z="${cart.height}"/>
+    <visual>
+      <geometry><box size="${cart.length} ${cart.width} ${cart.height}"/></geometry>
+      <material name="aluminium"/>
+    </visual>
+    <visual>
+      <origin xyz="0 ${cart.width / 2.0 + 0.02} 0" rpy="${pi / 2.0} 0 0"/>
+      <geometry><cylinder radius="0.02" length="0.04"/></geometry>
+      <material name="black"/>
+    </visual>
+  </link>
+
+  <joint name="pendulum_joint" type="continuous">
+    <parent link="cart_link"/>
+    <child link="pendulum_link"/>
+    <origin xyz="0 ${pivot_y} 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="${large_limit}" velocity="${large_limit}"/>
+    <dynamics damping="${pendulum.pivot_viscous_friction}" friction="${pendulum.pivot_coulomb_friction}"/>
+  </joint>
+
+  <link name="pendulum_link">
+    <inertial>
+      <origin xyz="0 0 ${pendulum_com}"/>
+      <mass value="${pendulum_total_mass}"/>
+      <inertia ixx="${pendulum_inertia}" ixy="0" ixz="0"
+               iyy="${pendulum_inertia}" iyz="0"
+               izz="${pendulum_axial_inertia}"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 ${pendulum.length / 2.0}"/>
+      <geometry><cylinder radius="${pendulum.radius}" length="${pendulum.length}"/></geometry>
+      <material name="rod_copper"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="${pi / 2.0} 0 0"/>
+      <geometry><cylinder radius="0.008" length="0.02"/></geometry>
+      <material name="aluminium"/>
+    </visual>
+    <xacro:if value="${pendulum.tip_mass > 0.0}">
+      <visual>
+        <origin xyz="0 0 ${pendulum.length}"/>
+        <geometry><sphere radius="0.015"/></geometry>
+        <material name="black"/>
+      </visual>
+    </xacro:if>
+  </link>
+
+  <gazebo>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/ip/ground_truth/joint_states</topic>
+      <joint_name>cart_joint</joint_name>
+      <joint_name>pendulum_joint</joint_name>
+    </plugin>
+
+    <plugin filename="ip_plant_system" name="ip_sim::PlantSystem">
+      <cart_joint>cart_joint</cart_joint>
+      <pendulum_joint>pendulum_joint</pendulum_joint>
+      <command_topic>/ip/cmd</command_topic>
+      <drive_force_topic>/ip/ground_truth/drive_force</drive_force_topic>
+
+      <input_mode>${actuator.input_mode}</input_mode>
+      <command_timeout>${actuator.command_timeout}</command_timeout>
+      <max_force>${actuator.max_force}</max_force>
+
+      <identified>
+        <duty>${' '.join(map(str, actuator.identified.curve.duty))}</duty>
+        <force>${' '.join(map(str, actuator.identified.curve.force))}</force>
+        <time_constant>${actuator.identified.time_constant}</time_constant>
+        <brake_damping>${actuator.identified.brake_damping}</brake_damping>
+      </identified>
+
+      <driver>
+        <supply_voltage>${driver.supply_voltage}</supply_voltage>
+        <voltage_drop>${driver.voltage_drop}</voltage_drop>
+        <deadzone>${driver.deadzone}</deadzone>
+      </driver>
+
+      <motor>
+        <torque_constant>${motor.torque_constant}</torque_constant>
+        <resistance>${motor.resistance}</resistance>
+        <gear_ratio>${motor.gear_ratio}</gear_ratio>
+        <pulley_radius>${actuator.pulley_radius}</pulley_radius>
+        <invert>${'true' if motor.invert else 'false'}</invert>
+      </motor>
+
+      <cart_friction>
+        <static_force>${static_friction_force}</static_force>
+        <kinetic_force>${kinetic_friction_force}</kinetic_force>
+        <stick_velocity>${cart.stick_velocity}</stick_velocity>
+      </cart_friction>
+
+      <sensor_rate>${sensors.rate}</sensor_rate>
+
+      <cart_encoder>
+        <topic>/ip/sensors/cart_encoder</topic>
+        <counts_per_rev>${sensors.cart_encoder.counts_per_rev}</counts_per_rev>
+        <invert>${'true' if sensors.cart_encoder.invert else 'false'}</invert>
+      </cart_encoder>
+
+      <pendulum_encoder>
+        <topic>/ip/sensors/pendulum_encoder</topic>
+        <counts_per_rev>${sensors.pendulum_encoder.counts_per_rev}</counts_per_rev>
+        <invert>${'true' if sensors.pendulum_encoder.invert else 'false'}</invert>
+      </pendulum_encoder>
+
+      <limit_switch_left>
+        <topic>/ip/sensors/limit_left</topic>
+        <position>${limit_left_position}</position>
+      </limit_switch_left>
+
+      <limit_switch_right>
+        <topic>/ip/sensors/limit_right</topic>
+        <position>${limit_right_position}</position>
+      </limit_switch_right>
+
+      <initial_cart_position>${initial.cart_position}</initial_cart_position>
+      <initial_pendulum_angle>${initial.pendulum_angle}</initial_pendulum_angle>
+    </plugin>
+  </gazebo>
+
+</robot>

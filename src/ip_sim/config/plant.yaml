@@ -1,0 +1,70 @@
+/**:
+  ros__parameters:
+    plant:
+      rail:
+        length: 0.338                   # m, end stop to end stop, cart travel is +-0.139
+        height: 0.45                    # m, rail top above ground
+
+      cart:
+        mass: 0.3165                    # kg
+        length: 0.06                    # m
+        width: 0.05                     # m
+        height: 0.05                    # m
+        static_friction_coeff: 0.15     # mu_s
+        kinetic_friction_coeff: 0.10    # mu_k
+        viscous_friction: 0.5           # N.s/m
+        stick_velocity: 0.002           # m/s, below this the cart counts as stuck
+
+      # rod mass and length give the m*l and swing frequency of the real pendulum
+      pendulum:
+        mass: 0.1785                    # kg, rod
+        length: 0.3138                  # m, pivot to tip
+        radius: 0.003                   # m, rod radius
+        tip_mass: 0.0                   # kg, optional point mass at the tip
+        pivot_offset: 0.02              # m, pivot distance in front of the cart face
+        pivot_viscous_friction: 0.00058 # N.m.s/rad
+        pivot_coulomb_friction: 0.0008  # N.m
+
+      actuator:
+        # identified: u in [-1, 1], force and friction fitted from the step tests and swing ups of the real rig
+        # duty: u in [-1, 1] through H-bridge + DC motor datasheet values
+        # force: u in N straight to the cart
+        input_mode: identified
+        command_timeout: 0.1            # s, command drops to 0 when nothing arrives, same as the firmware
+        max_force: 20.0                 # N, force mode only
+        pulley_radius: 0.016048         # m
+        identified:                     # replaces cart friction, driver and motor in identified mode
+          curve:                        # cart force against duty, points at PWM 130 170 200 230 250 255
+            duty: [0.5098, 0.6667, 0.7843, 0.9020, 0.9804, 1.0]
+            force: [1.96, 3.49, 4.10, 4.77, 6.33, 7.93]   # N
+          time_constant: 0.03           # s, motor lag
+          damping: 9.4                  # N.s/m, friction + back EMF
+          brake_damping: 7.5            # N.s/m, added while duty 0 is commanded
+          static_friction: 2.76         # N
+          kinetic_friction: 2.76        # N
+        driver:
+          supply_voltage: 12.0          # V
+          voltage_drop: 1.5             # V, L298N drop
+          deadzone: 0.05                # |duty| below this gives 0 V
+        motor:
+          torque_constant: 0.021        # N.m/A
+          back_emf_constant: 0.021      # V.s/rad
+          resistance: 4.0               # ohm
+          rotor_inertia: 5.0e-6         # kg.m^2
+          gear_ratio: 5.0
+          invert: false
+
+      sensors:
+        rate: 100.0                     # Hz, same as the ESP32
+        cart_encoder:
+          counts_per_rev: 2400.0        # counts per pulley rev after x4 decoding
+          invert: true
+        pendulum_encoder:
+          counts_per_rev: 4000.0        # 1000 PPR x4
+          invert: false
+        limit_switch:
+          margin: 0.01                  # m, switch triggers this far before the end stop
+
+      initial:
+        cart_position: 0.0              # m, 0 is rail center
+        pendulum_angle: 3.14159         # rad, 0 upright, pi hanging

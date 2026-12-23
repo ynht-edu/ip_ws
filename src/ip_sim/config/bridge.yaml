@@ -1,0 +1,47 @@
+- ros_topic_name: "/clock"
+  gz_topic_name: "/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/ip/cmd"
+  gz_topic_name: "/ip/cmd"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  direction: ROS_TO_GZ
+
+- ros_topic_name: "/ip/sensors/cart_encoder"
+  gz_topic_name: "/ip/sensors/cart_encoder"
+  ros_type_name: "std_msgs/msg/Int32"
+  gz_type_name: "gz.msgs.Int32"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/ip/sensors/pendulum_encoder"
+  gz_topic_name: "/ip/sensors/pendulum_encoder"
+  ros_type_name: "std_msgs/msg/Int32"
+  gz_type_name: "gz.msgs.Int32"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/ip/sensors/limit_left"
+  gz_topic_name: "/ip/sensors/limit_left"
+  ros_type_name: "std_msgs/msg/Bool"
+  gz_type_name: "gz.msgs.Boolean"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/ip/sensors/limit_right"
+  gz_topic_name: "/ip/sensors/limit_right"
+  ros_type_name: "std_msgs/msg/Bool"
+  gz_type_name: "gz.msgs.Boolean"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/ip/ground_truth/joint_states"
+  gz_topic_name: "/ip/ground_truth/joint_states"
+  ros_type_name: "sensor_msgs/msg/JointState"
+  gz_type_name: "gz.msgs.Model"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/ip/ground_truth/drive_force"
+  gz_topic_name: "/ip/ground_truth/drive_force"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  direction: GZ_TO_ROS

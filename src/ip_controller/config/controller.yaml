@@ -1,0 +1,96 @@
+/**:
+  ros__parameters:
+    sample_time: 0.01                   # s, must match the sensor rate and the discrete gains
+    velocity_filter: 0.5
+
+    topics:
+      cart_encoder: /ip/sensors/cart_encoder
+      pendulum_encoder: /ip/sensors/pendulum_encoder
+      duty: /ip/cmd
+
+    encoder:
+      cart:
+        counts_per_rev: 2400.0
+        pulley_radius: 0.016048         # m, 4.2013e-5 m per count
+        invert: true
+      pendulum:
+        counts_per_rev: 4000.0
+        invert: false
+
+    actuator:
+      force_per_duty: 3.39405           # N, 0.01331 N/PWM * 255
+      deadzone:
+        positive: 0.509804              # 130 / 255
+        negative: 0.509804
+
+    safety:
+      cart_limit: 0.10                  # m
+      engage_angle: 0.087266            # rad, 5 deg
+      fall_angle: 0.436332              # rad, 25 deg
+      sensor_timeout: 0.1               # s
+
+    reference:
+      limit: 0.05                       # m, setpoints are clamped to +- this
+      max_velocity: 0.10                # m/s
+      max_acceleration: 0.10            # m/s^2, too high makes big jumps hit the cart limit
+      bandwidth: 3.0                    # rad/s, 3 for smooth steps, 8 for following a sine
+
+    balance:
+      type: lqr
+
+    lqr:
+      gain: [-12.779835, -15.089709, -33.155174, -4.694854]
+      reference_gain: -12.779835
+      integral_gain: -2.0               # same sign as reference_gain, removes the steady offset
+      feedforward:
+        mass: 0.495                     # kg, cart + pendulum
+        damping: 5.265                  # N.s/m
+      disturbance_cancellation: 1.0     # 0..1, only used with estimator type disturbance
+
+    estimator:
+      type: disturbance               # backward_difference | full_order | reduced_order | disturbance
+      full_order:
+        phi_lc: [ 0.5324006, 0.0093099,  -0.0828605, -0.0000006,
+                 -2.5708876, 0.8652175,  -2.0159744, -0.0001688,
+                 -0.0826916, 0.0032359,  -0.0307897,  0.0100103,
+                 -8.4041904, 0.6322947, -29.1329684,  1.0030918]
+        l: [0.4675994,  0.0826916,
+            2.5708876,  1.9829845,
+            0.0826916,  1.0338815,
+            8.4041904, 29.7479276]
+        gamma: [0.0001311, 0.0256017, -0.0006147, -0.1201031]
+      reduced_order:
+        f: [0.8652273, -0.0001503,
+            0.5960971,  0.8910514]
+        l: [-0.0004067, -0.0018483,
+            -0.0022241, 11.1924759]
+        g: [0.0004067,  -0.0311360,
+            0.0022241, -10.6121222]
+        h: [0.0256006, -0.1132232]
+      disturbance:                      # gains from scripts/design_disturbance_observer.py
+        phi: [1.0000000, 0.0093099, -0.0001688, -0.0000006,
+              0.0000000, 0.8652080, -0.0329897, -0.0001688,
+              0.0000000, 0.0032362, 1.0030918, 0.0100103,
+              0.0000000, 0.6323394, 0.6149584, 1.0030918]
+        gamma: [0.0001311, 0.0256015, -0.0006147, -0.1201024]
+        l: [0.7945102, -0.0010128,
+            51.7164702, -0.3521049,
+            -0.3539353, 0.5738235,
+            -17.0097522, 23.6293926,
+            225.9279861, -13.5278119]
+
+    swing_up:
+      effort: 1.0
+      lead_time: 0.05                   # s
+      pump_zone: 1.919862               # rad, 110 deg from hanging
+      cart_limit: 0.06                  # m
+      stop_time: 0.06                   # s
+      target_energy: 0.10
+      energy_gain: 6.0
+      natural_frequency_sq: 45.24       # 1/s^2
+      timeout: 30.0                     # s
+      max_retries: 10
+      catch:
+        angle: 0.261799                 # rad, 15 deg
+        velocity: 3.0                   # rad/s
+        force: 3.0                      # N

@@ -1,0 +1,10 @@
+<launch>
+  <arg name="param_dir" default="$(find-pkg-share ip_controller)/config"/>
+  <arg name="controller_file" default="controller.yaml"/>
+  <arg name="use_sim_time" default="false"/>
+
+  <node pkg="ip_controller" exec="controller_node" name="ip_controller" output="screen">
+    <param from="$(var param_dir)/$(var controller_file)"/>
+    <param name="use_sim_time" value="$(var use_sim_time)"/>
+  </node>
+</launch>
